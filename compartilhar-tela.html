@@ -1,0 +1,580 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="data:," />
+    <title>Compartilhar Tela</title>
+    <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+    <style>
+      :root {
+        --verde: #00a82e;
+        --verde-escuro: #00791f;
+        --vermelho: #d9141f;
+        --vermelho-escuro: #a50d17;
+        --amarelo: #f5a800;
+        --fundo: #f4f2ec;
+        --cartao: #ffffff;
+        --texto: #1c1a15;
+        --texto-suave: #5c574c;
+        --borda: #ddd6c6;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --fundo: #16150f;
+          --cartao: #23221b;
+          --texto: #f2efe6;
+          --texto-suave: #b3ad9d;
+          --borda: #3a382d;
+        }
+      }
+      * { box-sizing: border-box; }
+      html, body { height: 100%; }
+      body {
+        margin: 0;
+        font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+        background: var(--fundo);
+        color: var(--texto);
+      }
+      button { font-family: inherit; cursor: pointer; }
+      [hidden] { display: none !important; }
+
+      /* ---------- Tela de escolha (para o Alcione) ---------- */
+      .escolha {
+        max-width: 560px;
+        margin: 0 auto;
+        padding: 28px 20px 40px;
+      }
+      .escolha h1 {
+        font-size: 1.9rem;
+        line-height: 1.15;
+        margin: 8px 0 10px;
+        letter-spacing: -0.01em;
+      }
+      .escolha .intro {
+        font-size: 1.05rem;
+        line-height: 1.5;
+        color: var(--texto-suave);
+        margin: 0 0 26px;
+      }
+      .cartao {
+        background: var(--cartao);
+        border: 1px solid var(--borda);
+        border-radius: 14px;
+        padding: 22px;
+        margin-bottom: 18px;
+      }
+      .cartao h2 { font-size: 1.25rem; margin: 0 0 8px; }
+      .cartao p { margin: 0 0 18px; line-height: 1.55; font-size: 1rem; }
+      .cartao code {
+        background: var(--fundo);
+        border: 1px solid var(--borda);
+        border-radius: 6px;
+        padding: 1px 7px;
+        font-size: 0.95em;
+        white-space: nowrap;
+      }
+      .btn-ir {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 10px;
+        width: 100%;
+        min-height: 60px;
+        border: none;
+        border-radius: 12px;
+        font-size: 1.15rem;
+        font-weight: 800;
+        color: #fff;
+        text-decoration: none;
+      }
+      .btn-ir.verde { background: var(--verde); }
+      .btn-ir.verde:active { background: var(--verde-escuro); }
+      .btn-ir.escuro { background: #23282e; }
+      .btn-ir.escuro:active { background: #111417; }
+      .nota {
+        font-size: 0.95rem;
+        line-height: 1.55;
+        color: var(--texto-suave);
+        margin-top: 6px;
+      }
+
+      /* ---------- Modo mãe: botão verde gigante ---------- */
+      .tela-cheia {
+        position: fixed;
+        inset: 0;
+        display: flex;
+        flex-direction: column;
+        padding: 14px;
+        padding-top: max(14px, env(safe-area-inset-top));
+        padding-bottom: max(14px, env(safe-area-inset-bottom));
+      }
+      .btn-gigante {
+        flex: 1;
+        width: 100%;
+        border: none;
+        border-radius: 28px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 4vh;
+        color: #fff;
+        -webkit-tap-highlight-color: transparent;
+        touch-action: manipulation;
+      }
+      .btn-gigante svg { width: 46vmin; height: 46vmin; max-width: 340px; max-height: 340px; }
+      .btn-gigante .toque {
+        font-size: clamp(1.6rem, 7vw, 2.6rem);
+        font-weight: 900;
+        letter-spacing: 0.04em;
+      }
+      #btn-verde { background: var(--verde); animation: pulsar 2.2s ease-in-out infinite; }
+      #btn-verde:active { background: var(--verde-escuro); animation: none; }
+      @keyframes pulsar {
+        0%, 100% { box-shadow: 0 0 0 0 rgba(0, 168, 46, 0.45); }
+        50% { box-shadow: 0 0 0 26px rgba(0, 168, 46, 0); }
+      }
+      .tremer { animation: tremer 0.45s ease-in-out; }
+      @keyframes tremer {
+        0%, 100% { transform: translateX(0); }
+        20% { transform: translateX(-14px); }
+        40% { transform: translateX(14px); }
+        60% { transform: translateX(-10px); }
+        80% { transform: translateX(10px); }
+      }
+
+      /* ---------- Modo mãe: compartilhando / parar ---------- */
+      .status-conexao {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 14px;
+        padding: 10px 0 18px;
+        font-size: 1.05rem;
+        font-weight: 700;
+        color: var(--texto-suave);
+      }
+      .ponto {
+        width: 30px;
+        height: 30px;
+        border-radius: 50%;
+        background: var(--amarelo);
+        animation: piscar 1.1s ease-in-out infinite;
+        flex: none;
+      }
+      .ponto.ligado { background: var(--verde); animation: none; }
+      @keyframes piscar { 0%, 100% { opacity: 1; } 50% { opacity: 0.25; } }
+      #btn-parar { background: var(--vermelho); }
+      #btn-parar:active { background: var(--vermelho-escuro); }
+      #btn-parar .toque { font-size: clamp(2.2rem, 11vw, 3.8rem); }
+
+      /* ---------- Sem suporte ---------- */
+      .sem-suporte {
+        position: fixed;
+        inset: 0;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        text-align: center;
+        padding: 30px 24px;
+        gap: 26px;
+        background: var(--fundo);
+      }
+      .sem-suporte .aviso {
+        font-size: clamp(1.9rem, 8.5vw, 3rem);
+        font-weight: 900;
+        line-height: 1.25;
+      }
+      .chrome-bola {
+        width: 110px;
+        height: 110px;
+        border-radius: 50%;
+        background: conic-gradient(#ea4335 0 33%, #fbbc05 33% 66%, #34a853 66% 100%);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+      .chrome-bola::after {
+        content: "";
+        width: 46px;
+        height: 46px;
+        border-radius: 50%;
+        background: #4285f4;
+        border: 5px solid #fff;
+      }
+
+      /* ---------- Modo ver ---------- */
+      .ver-tela {
+        position: fixed;
+        inset: 0;
+        background: #000;
+      }
+      .ver-tela video {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        object-fit: contain;
+        background: #000;
+      }
+      .aguardando {
+        position: absolute;
+        inset: 0;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 22px;
+        text-align: center;
+        padding: 24px;
+        color: #f2efe6;
+      }
+      .aguardando .msg {
+        font-size: clamp(1.5rem, 5.5vw, 2.2rem);
+        font-weight: 800;
+        line-height: 1.3;
+        max-width: 520px;
+      }
+      .aguardando .dica {
+        font-size: 1.05rem;
+        line-height: 1.55;
+        color: #b9b4a6;
+        max-width: 460px;
+      }
+      .pontos-espera { display: flex; gap: 12px; }
+      .pontos-espera span {
+        width: 16px; height: 16px; border-radius: 50%;
+        background: var(--verde);
+        animation: piscar 1.2s ease-in-out infinite;
+      }
+      .pontos-espera span:nth-child(2) { animation-delay: 0.2s; }
+      .pontos-espera span:nth-child(3) { animation-delay: 0.4s; }
+      .selo-ao-vivo {
+        position: absolute;
+        top: max(14px, env(safe-area-inset-top));
+        left: 14px;
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        background: rgba(0, 0, 0, 0.65);
+        color: #fff;
+        font-weight: 800;
+        font-size: 0.95rem;
+        padding: 9px 14px;
+        border-radius: 999px;
+      }
+      .selo-ao-vivo .bolinha {
+        width: 12px; height: 12px; border-radius: 50%;
+        background: #ff3b30;
+        animation: piscar 1.2s ease-in-out infinite;
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        #btn-verde, .ponto, .pontos-espera span, .selo-ao-vivo .bolinha { animation: none; }
+      }
+    </style>
+  </head>
+  <body>
+
+    <!-- Escolha inicial: quem abriu a página sem dizer o modo -->
+    <main class="escolha" id="view-escolha" hidden>
+      <h1>Ver a tela do celular dela</h1>
+      <p class="intro">Esta página tem dois lados. Um é o botão verde que a sua mãe toca. O outro é a tela onde você assiste. Abra cada um no aparelho certo.</p>
+
+      <section class="cartao">
+        <h2>Para a sua mãe</h2>
+        <p>Ela abre o link e toca no <strong>botão verde gigante</strong> — ela reconhece a cor, não precisa ler nada. O celular pede uma permissão e ela toca em permitir. Pronto: a tela dela aparece para você.</p>
+        <p>Ao mandar o link para ela, use o endereço desta página com <code>?modo=mae</code> no final.</p>
+        <button class="btn-ir verde" id="btn-ir-mae" type="button">Abrir o botão verde</button>
+      </section>
+
+      <section class="cartao">
+        <h2>Para você</h2>
+        <p>Você abre este lado e fica aguardando. Quando ela tocar no botão verde e permitir, a tela dela aparece aqui, ao vivo. Aí é só ir falando para ela onde tocar.</p>
+        <p>No seu aparelho, use o endereço desta página com <code>?modo=ver</code> no final.</p>
+        <button class="btn-ir escuro" id="btn-ir-ver" type="button">Abrir a tela de espera</button>
+      </section>
+
+      <p class="nota">O compartilhamento só começa quando ela toca no botão verde e aceita a permissão do celular. Nada fica gravado nem salvo — e ela encerra quando quiser, no botão vermelho.</p>
+    </main>
+
+    <!-- Modo mãe: botão verde gigante -->
+    <div class="tela-cheia" id="view-mae" hidden>
+      <button class="btn-gigante" id="btn-verde" type="button" aria-label="Mostrar a minha tela">
+        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <rect x="6.5" y="2.5" width="11" height="19" rx="2.2" stroke="#fff" stroke-width="1.8"/>
+          <path d="M12 16.5V8.2" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/>
+          <path d="M8.4 11.4 12 7.8l3.6 3.6" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+          <path d="M10 19.2h4" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/>
+        </svg>
+        <span class="toque">TOQUE AQUI</span>
+      </button>
+    </div>
+
+    <!-- Modo mãe: compartilhando, com o botão de parar -->
+    <div class="tela-cheia" id="view-compartilhando" hidden>
+      <div class="status-conexao">
+        <span class="ponto" id="ponto-conexao"></span>
+        <span id="texto-conexao">Ligando…</span>
+      </div>
+      <button class="btn-gigante" id="btn-parar" type="button" aria-label="Parar de mostrar a tela">
+        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <path d="M12 2.8 21 7v10l-9 4.2L3 17V7l9-4.2Z" fill="#fff"/>
+          <rect x="8.6" y="8.6" width="6.8" height="6.8" rx="1" fill="#d9141f"/>
+        </svg>
+        <span class="toque">PARAR</span>
+      </button>
+    </div>
+
+    <!-- Modo mãe: navegador sem captura de tela -->
+    <div class="sem-suporte" id="view-sem-suporte" hidden>
+      <div class="chrome-bola" aria-hidden="true"></div>
+      <div class="aviso">ABRA ESTE LINK<br />NO CHROME</div>
+    </div>
+
+    <!-- Modo ver: tela do Alcione -->
+    <div class="ver-tela" id="view-ver" hidden>
+      <video id="video-dela" autoplay playsinline></video>
+      <div class="aguardando" id="aguardando">
+        <div class="pontos-espera" aria-hidden="true"><span></span><span></span><span></span></div>
+        <div class="msg" id="msg-aguardando">Aguardando a tela dela…</div>
+        <div class="dica">Ligue para ela e peça para tocar no botão verde grande. Quando ela permitir, a tela dela aparece aqui sozinha.</div>
+      </div>
+      <div class="selo-ao-vivo" id="selo-ao-vivo" hidden>
+        <span class="bolinha"></span> AO VIVO
+      </div>
+    </div>
+
+    <script>
+      (function () {
+        "use strict";
+
+        var SALA = "910d56";
+        var PEER_VER = "ver-" + SALA;
+        var OPCOES_PEER = { host: "0.peerjs.com", port: 443, secure: true, path: "/" };
+
+        var views = ["view-escolha", "view-mae", "view-compartilhando", "view-sem-suporte", "view-ver"];
+        function mostrar(id) {
+          views.forEach(function (v) {
+            document.getElementById(v).hidden = v !== id;
+          });
+        }
+
+        var params = new URLSearchParams(window.location.search);
+        var modo = params.get("modo");
+
+        document.getElementById("btn-ir-mae").addEventListener("click", function () {
+          window.location.search = "?modo=mae";
+        });
+        document.getElementById("btn-ir-ver").addEventListener("click", function () {
+          window.location.search = "?modo=ver";
+        });
+
+        /* ================= MODO MÃE ================= */
+        var streamLocal = null;
+        var peerMae = null;
+        var peerMaeAberto = false;
+        var chamadaAtual = null;
+        var compartilhando = false;
+        var conectado = false;
+        var timerTentativas = null;
+        var wakeLock = null;
+
+        function temCaptura() {
+          return !!(navigator.mediaDevices && typeof navigator.mediaDevices.getDisplayMedia === "function");
+        }
+
+        function setStatusConexao(ligado) {
+          var ponto = document.getElementById("ponto-conexao");
+          var texto = document.getElementById("texto-conexao");
+          ponto.classList.toggle("ligado", ligado);
+          texto.textContent = ligado ? "Ele já está vendo" : "Ligando…";
+        }
+
+        function fecharChamada() {
+          if (chamadaAtual) {
+            try { chamadaAtual.close(); } catch (e) {}
+            chamadaAtual = null;
+          }
+        }
+
+        function tentarChamar() {
+          if (!compartilhando || conectado || !streamLocal) return;
+          if (typeof Peer === "undefined") return;
+          if (!peerMae || peerMae.destroyed) { criarPeerMae(); return; }
+          if (!peerMaeAberto) return;
+          fecharChamada();
+          var chamada;
+          try {
+            chamada = peerMae.call(PEER_VER, streamLocal);
+          } catch (e) {
+            return;
+          }
+          if (!chamada) return;
+          chamadaAtual = chamada;
+          chamada.on("stream", function () {
+            conectado = true;
+            setStatusConexao(true);
+          });
+          chamada.on("close", function () {
+            if (compartilhando) { conectado = false; setStatusConexao(false); }
+          });
+          chamada.on("error", function () {
+            if (compartilhando) { conectado = false; setStatusConexao(false); }
+          });
+        }
+
+        function criarPeerMae() {
+          if (typeof Peer === "undefined") return;
+          peerMaeAberto = false;
+          try {
+            peerMae = new Peer(OPCOES_PEER);
+          } catch (e) {
+            return;
+          }
+          peerMae.on("open", function () {
+            peerMaeAberto = true;
+            tentarChamar();
+          });
+          peerMae.on("disconnected", function () {
+            peerMaeAberto = false;
+            try { peerMae.reconnect(); } catch (e) {}
+          });
+          peerMae.on("error", function () {
+            /* 'peer-unavailable' e afins: o ciclo de tentativas cuida disso. */
+          });
+        }
+
+        function pedirWakeLock() {
+          if ("wakeLock" in navigator) {
+            navigator.wakeLock.request("screen").then(function (wl) {
+              wakeLock = wl;
+            }).catch(function () {});
+          }
+        }
+
+        function pararTudo() {
+          if (!compartilhando && !streamLocal) { mostrar("view-mae"); return; }
+          compartilhando = false;
+          conectado = false;
+          if (timerTentativas) { clearInterval(timerTentativas); timerTentativas = null; }
+          fecharChamada();
+          if (peerMae) { try { peerMae.destroy(); } catch (e) {} peerMae = null; }
+          peerMaeAberto = false;
+          if (streamLocal) {
+            streamLocal.getTracks().forEach(function (t) { try { t.stop(); } catch (e) {} });
+            streamLocal = null;
+          }
+          if (wakeLock) { try { wakeLock.release(); } catch (e) {} wakeLock = null; }
+          mostrar("view-mae");
+        }
+
+        function comecar() {
+          if (!temCaptura()) { mostrar("view-sem-suporte"); return; }
+          var btn = document.getElementById("btn-verde");
+          navigator.mediaDevices.getDisplayMedia({ video: true, audio: false }).then(function (stream) {
+            streamLocal = stream;
+            compartilhando = true;
+            conectado = false;
+            var faixa = stream.getVideoTracks()[0];
+            if (faixa) faixa.addEventListener("ended", pararTudo);
+            setStatusConexao(false);
+            mostrar("view-compartilhando");
+            pedirWakeLock();
+            criarPeerMae();
+            if (timerTentativas) clearInterval(timerTentativas);
+            timerTentativas = setInterval(tentarChamar, 3000);
+          }).catch(function () {
+            /* Ela tocou em cancelar na permissão: volta ao botão verde, com um tremidinha de aviso. */
+            btn.classList.remove("tremer");
+            void btn.offsetWidth;
+            btn.classList.add("tremer");
+          });
+        }
+
+        document.getElementById("btn-verde").addEventListener("click", comecar);
+        document.getElementById("btn-parar").addEventListener("click", pararTudo);
+
+        /* ================= MODO VER ================= */
+        var peerVer = null;
+        var videoDela = document.getElementById("video-dela");
+        var aguardandoEl = document.getElementById("aguardando");
+        var msgAguardando = document.getElementById("msg-aguardando");
+        var seloAoVivo = document.getElementById("selo-ao-vivo");
+
+        function voltarAguardar(texto) {
+          videoDela.srcObject = null;
+          aguardandoEl.hidden = false;
+          seloAoVivo.hidden = true;
+          if (texto) msgAguardando.textContent = texto;
+        }
+
+        function streamDeResposta() {
+          /* Responde com um canvas vazio só para o lado dela saber que conectou. */
+          try {
+            var c = document.createElement("canvas");
+            c.width = 2; c.height = 2;
+            return c.captureStream(1);
+          } catch (e) {
+            return null;
+          }
+        }
+
+        function criarPeerVer() {
+          if (typeof Peer === "undefined") {
+            msgAguardando.textContent = "Sem conexão com a internet. Tentando de novo…";
+            setTimeout(criarPeerVer, 5000);
+            return;
+          }
+          try {
+            peerVer = new Peer(PEER_VER, OPCOES_PEER);
+          } catch (e) {
+            setTimeout(criarPeerVer, 5000);
+            return;
+          }
+          peerVer.on("call", function (chamada) {
+            var resposta = streamDeResposta();
+            if (resposta) chamada.answer(resposta); else chamada.answer();
+            chamada.on("stream", function (remoto) {
+              videoDela.srcObject = remoto;
+              var p = videoDela.play();
+              if (p && p.catch) p.catch(function () {});
+              aguardandoEl.hidden = true;
+              seloAoVivo.hidden = false;
+            });
+            chamada.on("close", function () {
+              voltarAguardar("Aguardando a tela dela…");
+            });
+            chamada.on("error", function () {
+              voltarAguardar("Aguardando a tela dela…");
+            });
+          });
+          peerVer.on("disconnected", function () {
+            try { peerVer.reconnect(); } catch (e) {}
+          });
+          peerVer.on("error", function (err) {
+            if (err && err.type === "unavailable-id") {
+              msgAguardando.textContent = "A tela de espera já está aberta em outro aparelho ou aba. Feche a outra e aguarde…";
+              try { peerVer.destroy(); } catch (e) {}
+              setTimeout(criarPeerVer, 15000);
+            }
+          });
+        }
+
+        /* ================= ROTEAMENTO ================= */
+        if (modo === "mae") {
+          if (temCaptura()) mostrar("view-mae");
+          else mostrar("view-sem-suporte");
+        } else if (modo === "ver") {
+          mostrar("view-ver");
+          criarPeerVer();
+        } else {
+          mostrar("view-escolha");
+        }
+      })();
+    </script>
+  </body>
+</html>
